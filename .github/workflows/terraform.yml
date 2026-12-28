@@ -9,6 +9,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
+      - name: Create temporary key for validation
+        run: mkdir -p ~/.ssh && ssh-keygen -t ed25519 -N "" -f ~/.ssh/techfest
       - run: terraform fmt -check
       - run: terraform init -backend=false
       - run: terraform validate
