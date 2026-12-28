@@ -1,0 +1,64 @@
+- name: Prepare all servers
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Wait for first boot setup to finish
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: Update packages
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        upgrade: safe
+        lock_timeout: 300
+
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Start and enable Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+- name: Deploy the Tech Fest page
+  hosts: web
+  become: true
+  tasks:
+    - name: Copy web page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        mode: "0644"
+
+- name: Configure the load balancer
+  hosts: lb
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Remove default site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload Nginx
+
+    - name: Add load balancer config
+      ansible.builtin.template:
+        src: templates/lb.conf.j2
+        dest: /etc/nginx/conf.d/techfest.conf
+        mode: "0644"
+      notify: Reload Nginx
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

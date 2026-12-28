@@ -1,0 +1,16 @@
+upstream techfest {
+{% for h in groups['web'] %}
+    server {{ hostvars[h]['private_ip'] }}:80;
+{% endfor %}
+}
+
+server {
+    listen 80 default_server;
+
+    location = /favicon.ico { return 204; }
+
+    location / {
+        proxy_pass http://techfest;
+        add_header Cache-Control "no-store";
+    }
+}
